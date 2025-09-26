@@ -1,10 +1,12 @@
 import { todoDataType } from "@/types/todoDataType";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Checkbox } from "expo-checkbox";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   FlatList,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Text,
   TextInput,
@@ -22,6 +24,46 @@ export default function Index() {
     { id: 3, title: "Deploy the App", isDone: false },
     { id: 4, title: "Write Documentation", isDone: true },
   ];
+  const [todos, setTodo] = useState<todoDataType[]>(todoData);
+  const [todoText, setTodoText] = useState<string>("");
+
+  useEffect(() => {
+    const getTodos = async () => {
+      try {
+        const todos = await AsyncStorage.getItem("todos");
+        if (todos !== null) {
+          setTodo(JSON.parse(todos));
+        }
+      } catch (error) {
+        console.error("Error fetching todos from AsyncStorage", error);
+      }
+    };
+    getTodos();
+  }, []);
+
+  const addTodo = async () => {
+    try {
+      if (todoText.trim().length === 0) return;
+
+      const newTodo = {
+        id: todos.length + 1,
+        title: todoText,
+        isDone: false,
+      };
+      setTodo((prevTodos) => [...prevTodos, newTodo]);
+      await AsyncStorage.setItem("todos", JSON.stringify(todos));
+      setTodoText("");
+      Keyboard.dismiss();
+    } catch (error) {
+      console.error("Error saving todos to AsyncStorage", error);
+    }
+  };
+
+  const delTodo = (item: todoDataType) => {
+    const newTododata = todos.filter((todo) => todo.id !== item.id);
+    setTodo(newTododata);
+  };
+
   return (
     <SafeAreaView style={s.container}>
       <View style={s.header}>
@@ -49,7 +91,7 @@ export default function Index() {
         />
       </View>
       <FlatList
-        data={todoData}
+        data={[...todos].reverse()}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => <TodoItem todo={item} />}
       />
@@ -60,10 +102,13 @@ export default function Index() {
       >
         <TextInput
           placeholder="Add new ToDo"
+          onChangeText={(text) => setTodoText(text)}
+          value={todoText}
           placeholderTextColor="#999"
           style={s.newTodoInput}
+          autoCorrect={false}
         />
-        <TouchableOpacity onPress={() => {}} style={s.addButton}>
+        <TouchableOpacity onPress={() => addTodo()} style={s.addButton}>
           <Ionicons name="add" size={24} color={"#fff"} />
         </TouchableOpacity>
       </KeyboardAvoidingView>
@@ -86,11 +131,7 @@ const TodoItem = ({ todo }: { todo: todoDataType }) => (
         {todo.title}
       </Text>
     </View>
-    <TouchableOpacity
-      onPress={() => {
-        alert("Deleted" + todo.id);
-      }}
-    >
+    <TouchableOpacity onPress={() => {}}>
       <Ionicons name="trash" size={24} color={"red"} />
     </TouchableOpacity>
   </View>
